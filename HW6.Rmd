@@ -1,0 +1,479 @@
+---
+title: "HW6"
+author: "Shaghayegh Bagheri"
+date: "2026-02-12"
+output:
+  word_document: default
+  html_document: default
+---
+
+# سوال یک
+## الف
+
+```{r}
+
+library(e1071)
+
+# Our Data
+x1 <- c(1, 2, 4, 5)
+x2 <- c(4, 3, 5, 6)
+
+y  <- factor(c(1, 1, -1, -1))
+
+data <- data.frame(x1, x2, y)
+
+# Hard SVM 
+model <- svm(y ~ ., 
+             data = data,
+             kernel = "linear",
+             cost = 1e6,   # Hard margin
+             scale = FALSE)
+
+# SVM
+model$SV
+
+#  w
+w <- t(model$coefs) %*% model$SV
+w
+
+#  b
+b <- -model$rho
+b
+
+cat("w1 =", w[1], "\n")
+cat("w2 =", w[2], "\n")
+cat("b  =", b, "\n")
+
+```
+ دو مشاهده به‌عنوان بردار پشتیبان انتخاب شده‌اند: نقاط (2,3) از کلاس +1 و (4,5) از کلاس −1. این نقاط تعیین‌کننده مرز تصمیم نهایی مدل هستند.
+ 
+ بردار وزن به صورت (-0.5,-0.5) است. 
+ 
+ مقدار بایاس برابر با 3.5 است در نتیجه تابع تصمیم مدل به شکل زیر میشود: 
+ 
+ 3.5 - 0.5x1 - 0.5x2 = 0
+ 
+ 
+## ب
+
+### دیتاست اول
+#### SVM خطی
+
+```{r}
+# دیتاست اول (یک بعدی)
+x1 <- c(-3, -2, -1, 0, 1, 2, 3)
+y  <- factor(c(1,1,-1,-1,-1,1,1))
+
+data1 <- data.frame(x1, y)
+
+model_linear <- svm(y ~ x1, data = data1,
+                    kernel = "linear",
+                    cost = 1e6)
+
+model_linear
+
+```
+مدل اس وی ام خطی قادر به جداسازی داده‌ها نبود، زیرا همه ۷ مشاهده به‌عنوان بردار پشتیبان انتخاب شدند. این نشان می‌دهد داده ها نیاز به تبدیل غیرخطی دارند.
+
+#### تبدیل غیر خطی 
+
+```{r}
+data1$x1_sq <- data1$x1^2
+
+model_poly <- svm(y ~ x1_sq, data = data1,
+                  kernel = "linear",
+                  cost = 1e6)
+
+model_poly
+
+```
+بعد از اعمال تبدیل غیرخطی تعداد بردارهای پشتیبان از 7 به 2 کاهش یافت. بنابراین تبدیل درجه دوم مشکل غیرخطی داده ها را برطرف کرد.
+
+### دیتاست دوم
+#### تبدیل خطی svm
+
+```{r}
+set.seed(1)
+
+# نقاط داخلی (کلاس -1)
+inner <- matrix(rnorm(50, 0, 0.5), ncol=2)
+y_inner <- rep(-1, 25)
+
+# نقاط بیرونی (کلاس +1)
+theta <- runif(25, 0, 2*pi)
+outer <- cbind(2*cos(theta), 2*sin(theta))
+y_outer <- rep(1, 25)
+
+X <- rbind(inner, outer)
+y <- factor(c(y_inner, y_outer))
+
+data2 <- data.frame(x1=X[,1], x2=X[,2], y=y)
+
+model_linear2 <- svm(y ~ x1 + x2, data=data2,
+                     kernel="linear",
+                     cost=1e6)
+
+model_linear2
+
+```
+
+تعداد بردارهای پشتیبان 31 تاست پس به تبدیل غیرخطی نیاز داریم.
+
+#### تبدیل شعاعی
+
+```{r}
+data2$r2 <- data2$x1^2 + data2$x2^2
+
+model_radial <- svm(y ~ r2, data=data2,
+                    kernel="linear",
+                    cost=1e6)
+
+model_radial
+
+```
+مشکل غیرخطی بودن داده ها برطرف شد چون با این تبدیل  تعداد بردارهای پشتیبان از 31 به 2 کاهش یافت.
+
+### دیتاست سوم
+#### تبدیل درجه دوم
+
+```{r}
+# حلقه داخلی
+theta1 <- runif(50, 0, 2*pi)
+inner_ring <- cbind(1*cos(theta1), 1*sin(theta1))
+y1 <- rep(-1, 50)
+
+# حلقه بیرونی
+theta2 <- runif(50, 0, 2*pi)
+outer_ring <- cbind(3*cos(theta2), 3*sin(theta2))
+y2 <- rep(1, 50)
+
+X3 <- rbind(inner_ring, outer_ring)
+y3 <- factor(c(y1, y2))
+
+data3 <- data.frame(x1=X3[,1], x2=X3[,2], y=y3)
+
+```
+
+```{r}
+data3$r2 <- data3$x1^2 + data3$x2^2
+
+model_ring <- svm(y ~ r2, data=data3,
+                  kernel="linear",
+                  cost=1e6)
+
+model_ring
+
+```
+
+# سوال 2
+## پارت یک
+```{r}
+# install.packages("dslabs")
+```
+
+
+### بارگذاری داده های mnist
+
+```{r}
+library(dslabs)
+
+mnist <- read_mnist()
+all_x <- rbind(mnist$train$images, mnist$test$images)
+all_y <- c(mnist$train$labels, mnist$test$labels)
+
+all_y <- as.factor(all_y)
+
+print(paste("تعداد کل تصاویر:", nrow(all_x)))
+print(paste("ابعاد هر تصویر:", ncol(all_x)))
+```
+### تقسیم داده ها به ترین و تست
+
+```{r}
+set.seed(123)
+
+sample_size <- floor(0.8 * nrow(all_x))
+train_indices <- sample(seq_len(nrow(all_x)), size = sample_size)
+
+train_x <- all_x[train_indices, ]
+train_y <- all_y[train_indices]
+test_x <- all_x[-train_indices, ]
+test_y <- all_y[-train_indices]
+
+print("تعداد نمونه‌ها از هر عدد در داده‌های آموزشی:")
+counts <- table(train_y)
+print(counts)
+
+if(all(counts >= 10)) {
+  print("عدد حداقل ۱۰ نمونه در داده‌های آموزشی وجود دارد.")
+} else {
+  print("شرط مسئله برقرار نیست")
+}
+
+```
+
+### تعریف تابع چاپ تصویر
+
+```{r}
+plot_digit <- function(index, data_x, data_y) {
+  # استخراج بردار تصویر
+  row_vector <- data_x[index, ]
+  
+  matrix_image <- matrix(row_vector, nrow = 28, ncol = 28, byrow = TRUE)
+  
+  matrix_image <- t(matrix_image)[, 28:1]
+  
+  image(1:28, 1:28, matrix_image, 
+        col = gray.colors(255),
+        axes = FALSE,          
+        xlab = "", ylab = "",
+        main = paste("Label:", data_y[index]))
+  
+  # کشیدن کادر دور تصویر
+  box()
+}
+```
+
+### اجرای تابع برای تصویر شماره هفت
+
+```{r}
+example_idx <- which(train_y == 7)[1]
+
+plot_digit(example_idx, train_x, train_y)
+```
+## پارت دو 
+
+```{r}
+library(e1071)
+
+train_x_norm <- train_x / 255
+test_x_norm <- test_x / 255
+
+set.seed(123)
+
+sample_idx <- sample(1:nrow(train_x_norm), 2000)
+x_tune <- train_x_norm[sample_idx, ]
+y_tune <- train_y[sample_idx]
+
+
+```
+
+### اموزش سه کرنل و گرید سرچ
+
+#### 1- کرنل خطی
+
+```{r warning=FALSE}
+tune_linear <- tune(svm, train.x = x_tune, train.y = y_tune, 
+                    kernel = "linear",
+                    ranges = list(cost = c(0.1, 1, 10)))
+best_linear <- tune_linear$best.model
+acc_linear <- 1 - tune_linear$best.performance 
+
+print(paste("Best Linear Accuracy:", round(acc_linear, 4)))
+print(paste("Best Linear Cost:", tune_linear$best.parameters$cost))
+```
+
+
+#### 2- کرنل چندجمله ای درجه دو
+
+```{r warning=FALSE}
+tune_poly <- tune(svm, train.x = x_tune, train.y = y_tune, 
+                  kernel = "polynomial", 
+                  degree = 2, 
+                  ranges = list(cost = c(0.1, 1, 10),
+                                gamma = c(0.01, 0.1),
+                                coef0 = c(0, 1)))
+
+best_poly <- tune_poly$best.model
+acc_poly <- 1 - tune_poly$best.performance
+
+print(paste("Best Polynomial Accuracy:", round(acc_poly, 4)))
+print("Best Polynomial Parameters:")
+print(tune_poly$best.parameters) 
+```
+```{r warning=FALSE}
+tune_rbf <- tune(svm, train.x = x_tune, train.y = y_tune, 
+                 kernel = "radial",
+                 ranges = list(cost = c(1, 10, 100),
+                               gamma = c(0.001, 0.01, 0.1)))
+
+best_rbf <- tune_rbf$best.model
+acc_rbf <- 1 - tune_rbf$best.performance
+
+print(paste("Best RBF Accuracy:", round(acc_rbf, 4)))
+print("Best RBF Parameters:")
+print(tune_rbf$best.parameters)
+```
+
+
+
+## پارت سه
+
+```{r}
+results <- data.frame(
+  Kernel = c("Linear", "Polynomial (Deg 2)", "RBF"),
+  Accuracy = c(acc_linear, acc_poly, acc_rbf)
+)
+print(results)
+
+# پیدا کردن مدلی که بیشترین اسکور را دارد
+best_model_name <- results$Kernel[which.max(results$Accuracy)]
+max_score <- max(results$Accuracy)
+
+print(paste("The best SVM model is", best_model_name, "with accuracy:", round(max_score, 4)))
+
+if(best_model_name == "Linear") {
+  print("Best model parameters:")
+  print(tune_linear$best.parameters)
+} else if(best_model_name == "Polynomial (Deg 2)") {
+  print("Best model parameters:")
+  print(tune_poly$best.parameters)
+} else {
+  print("Best model parameters:")
+  print(tune_rbf$best.parameters)
+}
+```
+
+
+
+
+
+## پارت چهار
+
+```{r}
+
+N_train <- 5000 
+final_train_x <- train_x_norm[1:N_train, ]
+final_train_y <- train_y[1:N_train]
+
+if (best_model_name == "Linear") {
+  best_params <- tune_linear$best.parameters
+  final_svm <- svm(final_train_x, final_train_y, 
+                   kernel = "linear", scale = FALSE,
+                   cost = best_params$cost)
+  
+} else if (best_model_name == "Polynomial (Deg 2)") {
+  best_params <- tune_poly$best.parameters
+  final_svm <- svm(final_train_x, final_train_y, 
+                   kernel = "polynomial", degree = 2, scale = FALSE,
+                   cost = best_params$cost, 
+                   gamma = best_params$gamma, 
+                   coef0 = best_params$coef0)
+  
+} else { # RBF
+  best_params <- tune_rbf$best.parameters
+  final_svm <- svm(final_train_x, final_train_y, 
+                   kernel = "radial", scale = FALSE,
+                   cost = best_params$cost, 
+                   gamma = best_params$gamma)
+}
+
+pred_train <- predict(final_svm, final_train_x)
+
+train_error_svm <- mean(pred_train != final_train_y)
+
+pred_test <- predict(final_svm, test_x_norm)
+test_error_svm <- mean(pred_test != test_y)
+
+print(paste("SVM Training Error:", round(train_error_svm, 4)))
+print(paste("SVM Test Error:    ", round(test_error_svm, 4)))
+```
+
+
+## پارت پنج
+
+```{r}
+library(nnet)
+
+train_df <- data.frame(final_train_x, label = final_train_y)
+
+logit_model <- multinom(label ~ ., data = train_df, 
+                        MaxNWts = 10000, maxit = 100, trace = FALSE)
+
+pred_logit <- predict(logit_model, newdata = data.frame(test_x_norm), type = "class")
+
+#  محاسبه خطای تست لجستیک
+test_error_logit <- mean(pred_logit != test_y)
+
+print(paste("Logistic Regression Test Error:", round(test_error_logit, 4)))
+
+# گزارش نهایی
+final_comparison <- data.frame(
+  Model = c(paste("Best SVM (", best_model_name, ")", sep=""), "Logistic Regression"),
+  Test_Error = c(test_error_svm, test_error_logit),
+  Accuracy = c(1 - test_error_svm, 1 - test_error_logit)
+)
+
+print(final_comparison)
+
+if (test_error_svm < test_error_logit) {
+  print("SVM performed better than Logistic Regression.")
+} else {
+  print("Logistic Regression performed better.")
+}
+```
+# سوال سه
+
+```{r}
+library(e1071)
+
+# ۱. ساخت داده مصنوعی
+
+set.seed(42)
+
+# ساخت دو دسته داده که کاملاً از هم جدا هستند
+x1 <- rnorm(20, mean = 1, sd = 0.6)
+y1 <- rnorm(20, mean = 1, sd = 0.6)
+x2 <- rnorm(20, mean = 4, sd = 0.6)
+y2 <- rnorm(20, mean = 4, sd = 0.6)
+
+x2 <- c(x2, 15) 
+y2 <- c(y2, 15)
+
+# ترکیب داده‌ها
+x <- c(x1, x2)
+y <- c(y1, y2)
+
+labels <- c(rep(-1, 20), rep(1, 21)) 
+data <- data.frame(x = x, y = y, label = as.factor(labels))
+
+
+#SVM model  (خطی)
+svm_model <- svm(label ~ ., data = data, kernel = "linear", scale = FALSE)
+
+
+data$numeric_label <- ifelse(data$label == "1", 1, -1)
+ls_model <- lm(numeric_label ~ x + y, data = data)
+
+
+# ۳. رسم نمودار مقایسه
+
+plot(data$x, data$y, col = ifelse(data$label == "1", "blue", "red"), pch = 19,
+     xlab = "X", ylab = "Y", main = "SVM (Red) vs Least Squares (Blue)")
+grid()
+
+
+w <- t(svm_model$coefs) %*% svm_model$SV
+b <- -svm_model$rho
+abline(a = -w[1,1]/w[1,2] * b/w[1,2], b = -w[1,1]/w[1,2], col = "red", lwd = 2)
+
+coefs_ls <- coef(ls_model)
+
+intercept_ls <- coefs_ls[1]
+b1_ls <- coefs_ls[2]
+b2_ls <- coefs_ls[3]
+abline(a = -intercept_ls/b2_ls, b = -b1_ls/b2_ls, col = "blue", lwd = 2, lty = 2)
+
+legend("topleft", legend = c("SVM Boundary", "Least Squares Boundary"),
+       col = c("red", "blue"), lty = c(1, 2), lwd = 2)
+```
+
+در این پلات میبینیم که خط قرمز ینی اس وی ام دقیقاً وسط دو توده داده اصلی قرار می‌گیرد و کاری به آن نقطه دوری که در مختصات 15و15 قرار دارد ندارد. اما خط ابی که لیست اسکور هست، به شدت به سمت ان داده پرت کشیده شده تا خطای عددی ان نقطه را کم کند که باعث میشود مرز تصمیم گیری برای داده های اصلی غیربهینه شود و دقت مدل کاهش یابد. 
+
+
+
+
+
+
+
+
+
